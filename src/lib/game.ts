@@ -47,13 +47,15 @@ export async function getBoard(db: Db, date = etDate()): Promise<BoardRecord> {
     const board = generateBoard(date, boardNumber(date), exclude);
     const answers = board.tiles.map((t) => (t.a ? tileAnswers(t.a) : { index: [], decoys: [] }));
     await db.query(
-      `insert into lg.boards (puzzle_date, number, data, public_data) values ($1, $2, $3, $4) on conflict do nothing`,
+      `insert into lg.boards (puzzle_date, number, data, public_data) values ($1, $2, $3::text::jsonb, $4::text::jsonb) on conflict do nothing`,
       [date, board.number, JSON.stringify({ ...board, answers }), JSON.stringify(toPublic(board))],
     );
     rows = await db.query(`select data, public_data from lg.boards where puzzle_date = $1`, [date]);
   }
-  const { answers, ...board } = rows[0].data;
-  const record = { board: board as StoredBoard, answers, publicBoard: rows[0].public_data };
+  // Some drivers return jsonb as text (Supabase's pooler did); accept both.
+  const json = <T>(v: T | string): T => (typeof v === "string" ? (JSON.parse(v) as T) : v);
+  const { answers, ...board } = json(rows[0].data);
+  const record = { board: board as StoredBoard, answers, publicBoard: json(rows[0].public_data) };
   memo.set(date, record);
   if (memo.size > 4) memo.delete(memo.keys().next().value!);
   return record;
@@ -197,7 +199,7 @@ export async function finishAttempt(db: Db, playerId: string, date: string, rawM
     const s = summarize(board.tiles, state);
     const [updated] = await q<AttemptRow>(
       `update lg.attempts set finished_at = now(), ranked = $3, score = $4, territory = $5, answered = $6, encircled = $7,
-         landmarks = $8, correct = $9, wrong = $10, complete = $11, claims = $12, moves = $13, misses = $14
+         landmarks = $8, correct = $9, wrong = $10, complete = $11, claims = $12, moves = $13::text::jsonb, misses = $14::text::jsonb
        where player_id = $1 and puzzle_date = $2 returning *`,
       [playerId, date, ranked, s.score, s.territory, s.answered, s.encircled, s.landmarks, s.correct, s.wrong, s.complete, state.claims, JSON.stringify(moves), JSON.stringify(result.misses)],
     );

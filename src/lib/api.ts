@@ -14,9 +14,10 @@ export interface Ctx {
 /** Wraps a route handler with player identity, JSON errors and no-store caching. */
 export function handler(fn: (req: NextRequest, ctx: Ctx) => Promise<unknown>) {
   return async (req: NextRequest) => {
-    const player = playerFromCookie(req.cookies.get(PLAYER_COOKIE)?.value);
+    let player = { id: "", isNew: false };
     let res: NextResponse;
     try {
+      player = playerFromCookie(req.cookies.get(PLAYER_COOKIE)?.value);
       const db = await getDb();
       const body = await fn(req, { db, playerId: player.id });
       res = body instanceof NextResponse ? body : NextResponse.json(body);
@@ -29,7 +30,7 @@ export function handler(fn: (req: NextRequest, ctx: Ctx) => Promise<unknown>) {
       }
     }
     res.headers.set("Cache-Control", "no-store");
-    if (player.isNew) {
+    if (player.isNew && player.id) {
       res.cookies.set(PLAYER_COOKIE, sign(player.id), {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
