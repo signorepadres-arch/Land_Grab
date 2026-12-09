@@ -251,6 +251,39 @@ const BORDERS: [string, string[], 1 | 2 | 3][] = [
   ["Hungary", ["Austria", "Slovakia", "Ukraine", "Romania", "Serbia", "Croatia", "Slovenia"], 2],
   ["Switzerland", ["Germany", "France", "Italy", "Austria", "Liechtenstein"], 2],
   ["Spain", ["France", "Portugal", "Andorra", "Morocco", "United Kingdom"], 2],
+  ["Mexico", ["United States", "Guatemala", "Belize"], 1],
+  ["Chile", ["Peru", "Bolivia", "Argentina"], 2],
+  ["Colombia", ["Venezuela", "Brazil", "Peru", "Ecuador", "Panama"], 2],
+  ["Bolivia", ["Brazil", "Paraguay", "Argentina", "Chile", "Peru"], 2],
+  ["Venezuela", ["Colombia", "Brazil", "Guyana"], 2],
+  ["Italy", ["France", "Switzerland", "Austria", "Slovenia", "San Marino", "Vatican City"], 2],
+  ["Belgium", ["France", "Luxembourg", "Germany", "Netherlands"], 2],
+  ["Romania", ["Hungary", "Serbia", "Bulgaria", "Moldova", "Ukraine"], 2],
+  ["Czechia", ["Germany", "Poland", "Slovakia", "Austria"], 2],
+  ["Belarus", ["Russia", "Ukraine", "Poland", "Lithuania", "Latvia"], 2],
+  ["Croatia", ["Slovenia", "Hungary", "Serbia", "Bosnia and Herzegovina", "Montenegro"], 2],
+  ["Greece", ["Albania", "North Macedonia", "Bulgaria", "Turkey"], 2],
+  ["Norway", ["Sweden", "Finland", "Russia"], 2],
+  ["Finland", ["Sweden", "Norway", "Russia"], 2],
+  ["Egypt", ["Libya", "Sudan", "Israel", "Palestine"], 2],
+  ["Iraq", ["Iran", "Turkey", "Syria", "Jordan", "Saudi Arabia", "Kuwait"], 2],
+  ["Israel", ["Lebanon", "Syria", "Jordan", "Egypt", "Palestine"], 2],
+  ["Pakistan", ["India", "China", "Afghanistan", "Iran"], 2],
+  ["Thailand", ["Myanmar", "Laos", "Cambodia", "Malaysia"], 2],
+  ["Vietnam", ["China", "Laos", "Cambodia"], 2],
+  ["Myanmar", ["Bangladesh", "India", "China", "Laos", "Thailand"], 3],
+  ["Uzbekistan", ["Kazakhstan", "Kyrgyzstan", "Tajikistan", "Afghanistan", "Turkmenistan"], 3],
+  ["Nigeria", ["Benin", "Niger", "Chad", "Cameroon"], 3],
+  ["Kenya", ["Ethiopia", "Somalia", "South Sudan", "Uganda", "Tanzania"], 3],
+  ["Ethiopia", ["Eritrea", "Djibouti", "Somalia", "Kenya", "South Sudan", "Sudan"], 3],
+  ["Zambia", ["Democratic Republic of the Congo", "Tanzania", "Malawi", "Mozambique", "Zimbabwe", "Botswana", "Namibia", "Angola"], 3],
+  ["Niger", ["Algeria", "Libya", "Chad", "Nigeria", "Benin", "Burkina Faso", "Mali"], 3],
+  ["Mali", ["Algeria", "Niger", "Burkina Faso", "Côte d'Ivoire", "Guinea", "Senegal", "Mauritania"], 3],
+  ["Libya", ["Egypt", "Sudan", "Chad", "Niger", "Algeria", "Tunisia"], 3],
+  ["Algeria", ["Morocco", "Tunisia", "Libya", "Niger", "Mali", "Mauritania"], 3],
+  ["Angola", ["Democratic Republic of the Congo", "Republic of the Congo", "Zambia", "Namibia"], 3],
+  ["Mozambique", ["Tanzania", "Malawi", "Zambia", "Zimbabwe", "South Africa", "Eswatini"], 3],
+  ["Cameroon", ["Nigeria", "Chad", "Central African Republic", "Republic of the Congo", "Gabon", "Equatorial Guinea"], 3],
 ];
 
 // [name, ...aliases] in sets used by prompts below.
@@ -345,5 +378,30 @@ export function geoPrompts(): Prompt[] {
   out.push({ id: "geo-spanish", cat: "geography", q: "Name a country where Spanish is an official language.", d: 1, a: list(["Spain", "Mexico", "Guatemala", "Honduras", "El Salvador", "Nicaragua", "Costa Rica", "Panama", "Cuba", "Dominican Republic", "Colombia", "Venezuela", "Ecuador", "Peru", "Bolivia", "Chile", "Argentina", "Paraguay", "Uruguay", "Equatorial Guinea"]) });
   out.push({ id: "geo-french", cat: "geography", q: "Name a country where French is an official language.", d: 2, a: list(["France", "Belgium", "Switzerland", "Luxembourg", "Monaco", "Canada", "Haiti", "Senegal", "Côte d'Ivoire", "Mali", "Niger", "Burkina Faso", "Guinea", "Benin", "Togo", "Cameroon", "Chad", "Central African Republic", "Republic of the Congo", "Democratic Republic of the Congo", "Gabon", "Equatorial Guinea", "Madagascar", "Comoros", "Djibouti", "Rwanda", "Burundi", "Seychelles", "Vanuatu"]) });
   out.push({ id: "geo-portuguese", cat: "geography", q: "Name a country where Portuguese is an official language.", d: 3, a: list(["Portugal", "Brazil", "Angola", "Mozambique", "Cabo Verde", "Guinea-Bissau", "São Tomé and Príncipe", "Timor-Leste", "Equatorial Guinea"]) });
+  out.push({ id: "geo-se-asia", cat: "geography", q: "Name a country in Southeast Asia.", d: 2, a: list(["Brunei", "Cambodia", "Indonesia", "Laos", "Malaysia", "Myanmar", "Philippines", "Singapore", "Thailand", "Timor-Leste", "Vietnam"]) });
+  out.push({ id: "geo-central-am", cat: "geography", q: "Name a country in Central America.", d: 2, a: list(["Belize", "Guatemala", "Honduras", "El Salvador", "Nicaragua", "Costa Rica", "Panama"]) });
+  out.push({ id: "geo-nordic", cat: "geography", q: "Name a Nordic country.", d: 2, a: list(["Denmark", "Finland", "Iceland", "Norway", "Sweden"]) });
+  out.push({ id: "geo-caribbean", cat: "geography", q: "Name a Caribbean island country.", d: 2, a: list(["Antigua and Barbuda", "Bahamas", "Barbados", "Cuba", "Dominica", "Dominican Republic", "Grenada", "Haiti", "Jamaica", "Saint Kitts and Nevis", "Saint Lucia", "Saint Vincent and the Grenadines", "Trinidad and Tobago"]) });
+  out.push({ id: "geo-middle-east", cat: "geography", q: "Name a country in the Middle East.", d: 1, a: list(["Bahrain", "Cyprus", "Egypt", "Iran", "Iraq", "Israel", "Jordan", "Kuwait", "Lebanon", "Oman", "Palestine", "Qatar", "Saudi Arabia", "Syria", "Turkey", "United Arab Emirates", "Yemen"]) });
+  out.push({ id: "geo-equator", cat: "geography", q: "Name a country the equator passes through.", d: 3, a: list(["Ecuador", "Colombia", "Brazil", "São Tomé and Príncipe", "Gabon", "Republic of the Congo", "Democratic Republic of the Congo", "Uganda", "Kenya", "Somalia", "Indonesia", "Maldives", "Kiribati"]) });
+  out.push({ id: "geo-100m", cat: "geography", q: "Name a country with more than 100 million people.", d: 3, a: list(["India", "China", "United States", "Indonesia", "Pakistan", "Nigeria", "Brazil", "Bangladesh", "Russia", "Ethiopia", "Mexico", "Japan", "Egypt", "Philippines", "Democratic Republic of the Congo", "Vietnam"]) });
+  out.push({ id: "geo-arabic", cat: "geography", q: "Name a country where Arabic is an official language.", d: 2, a: list(["Algeria", "Bahrain", "Chad", "Comoros", "Djibouti", "Egypt", "Iraq", "Jordan", "Kuwait", "Lebanon", "Libya", "Mauritania", "Morocco", "Oman", "Palestine", "Qatar", "Saudi Arabia", "Somalia", "Sudan", "Syria", "Tunisia", "United Arab Emirates", "Yemen"]) });
+  out.push({ id: "geo-cap-us", cat: "geography", q: "Name a US state capital.", d: 1, a: US_CAPITALS.map(([c]) => c).join("; ") });
+  out.push({ id: "geo-cap-us-state", cat: "geography", q: "Name a US state whose capital is not its largest city.", d: 3, a: stateList(["Alabama", "Alaska", "California", "Connecticut", "Delaware", "Florida", "Illinois", "Kansas", "Kentucky", "Louisiana", "Maine", "Maryland", "Michigan", "Minnesota", "Missouri", "Montana", "Nebraska", "Nevada", "New Hampshire", "New Jersey", "New Mexico", "New York", "North Carolina", "North Dakota", "Oregon", "Pennsylvania", "South Carolina", "South Dakota", "Texas", "Vermont", "Virginia", "Washington", "West Virginia", "Wisconsin"]) });
+  out.push({ id: "geo-cap-eu-b", cat: "geography", q: "Name a European capital that starts with B.", d: 2, a: "Berlin; Bern|Berne; Brussels; Bratislava; Belgrade; Bucharest; Budapest" });
   return out;
 }
+
+// [capital, state]
+const US_CAPITALS: [string, string][] = [
+  ["Montgomery", "Alabama"], ["Juneau", "Alaska"], ["Phoenix", "Arizona"], ["Little Rock", "Arkansas"], ["Sacramento", "California"],
+  ["Denver", "Colorado"], ["Hartford", "Connecticut"], ["Dover", "Delaware"], ["Tallahassee", "Florida"], ["Atlanta", "Georgia"],
+  ["Honolulu", "Hawaii"], ["Boise", "Idaho"], ["Springfield", "Illinois"], ["Indianapolis", "Indiana"], ["Des Moines", "Iowa"],
+  ["Topeka", "Kansas"], ["Frankfort", "Kentucky"], ["Baton Rouge", "Louisiana"], ["Augusta", "Maine"], ["Annapolis", "Maryland"],
+  ["Boston", "Massachusetts"], ["Lansing", "Michigan"], ["Saint Paul|St. Paul|St Paul", "Minnesota"], ["Jackson", "Mississippi"], ["Jefferson City", "Missouri"],
+  ["Helena", "Montana"], ["Lincoln", "Nebraska"], ["Carson City", "Nevada"], ["Concord", "New Hampshire"], ["Trenton", "New Jersey"],
+  ["Santa Fe", "New Mexico"], ["Albany", "New York"], ["Raleigh", "North Carolina"], ["Bismarck", "North Dakota"], ["Columbus", "Ohio"],
+  ["Oklahoma City", "Oklahoma"], ["Salem", "Oregon"], ["Harrisburg", "Pennsylvania"], ["Providence", "Rhode Island"], ["Columbia", "South Carolina"],
+  ["Pierre", "South Dakota"], ["Nashville", "Tennessee"], ["Austin", "Texas"], ["Salt Lake City", "Utah"], ["Montpelier", "Vermont"],
+  ["Richmond", "Virginia"], ["Olympia", "Washington"], ["Charleston", "West Virginia"], ["Madison", "Wisconsin"], ["Cheyenne", "Wyoming"],
+];

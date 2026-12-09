@@ -1,8 +1,10 @@
 import "server-only";
-import { generateBoard, tileAnswers, toPublic, type PublicBoard, type StoredBoard } from "./board";
+import { encodeAnswers, generateBoard, rotationExclude, tileAnswers, toPublic, withExtras, type Extras, type PublicBoard, type StoredBoard } from "./board";
 import type { Db, Query } from "./db";
 import { clockEnd, replay, summarize, type Claim, type Move, type Summary, type TileAnswers } from "./engine";
 import { TILE_COUNT } from "./hex";
+import { allPrompts } from "./content";
+import { normalize } from "./matcher";
 import { addDays, boardNumber, etDate } from "./time";
 
 export class GameError extends Error {
@@ -20,7 +22,8 @@ const GRACE_MS = 20_000;
 /** Client clocks may run slightly ahead of the server's. */
 const CLOCK_SKEW_MS = 2_000;
 const MAX_MOVES = 400;
-const RECENT_DAYS = 6;
+const ROTATION_LOOKBACK_DAYS = 400;
+const MEMO_TTL_MS = 60_000;
 
 interface BoardRecord {
   board: StoredBoard;
@@ -28,23 +31,38 @@ interface BoardRecord {
   publicBoard: PublicBoard;
 }
 
-const memo = new Map<string, BoardRecord>();
+const memo = new Map<string, BoardRecord & { at: number }>();
+
+export function clearBoardMemo() {
+  memo.clear();
+}
+
+// Some drivers return jsonb as text (Supabase's pooler did); accept both.
+const json = <T>(v: T | string): T => (typeof v === "string" ? (JSON.parse(v) as T) : v);
+
+export async function loadExtras(q: Query): Promise<Extras> {
+  const rows = await q<{ prompt_id: string; answer: string; alias_of: string | null }>(`select prompt_id, answer, alias_of from lg.extra_answers order by created_at`);
+  const out: Extras = {};
+  for (const r of rows) (out[r.prompt_id] ??= []).push({ answer: r.answer, aliasOf: r.alias_of });
+  return out;
+}
 
 /** Today's board: read from the database, or generated and stored on first request. */
 export async function getBoard(db: Db, date = etDate()): Promise<BoardRecord> {
   const hit = memo.get(date);
-  if (hit) return hit;
+  if (hit && Date.now() - hit.at < MEMO_TTL_MS) return hit;
   let rows = await db.query<{ data: StoredBoard & { answers: TileAnswers[] }; public_data: PublicBoard }>(
     `select data, public_data from lg.boards where puzzle_date = $1`,
     [date],
   );
   if (!rows.length) {
-    const recent = await db.query<{ data: StoredBoard }>(
-      `select data from lg.boards where puzzle_date < $1 and puzzle_date >= $2 order by puzzle_date desc`,
-      [date, addDays(date, -RECENT_DAYS)],
+    const recent = await db.query<{ ids: string[] }>(
+      `select array(select t->>'promptId' from jsonb_array_elements(data->'tiles') t where t->>'promptId' is not null) as ids
+         from lg.boards where puzzle_date < $1 and puzzle_date >= $2 order by puzzle_date desc`,
+      [date, addDays(date, -ROTATION_LOOKBACK_DAYS)],
     );
-    const exclude = new Set(recent.flatMap((r) => r.data.tiles.map((t) => t.promptId).filter((x): x is string => !!x)));
-    const board = generateBoard(date, boardNumber(date), exclude);
+    const exclude = rotationExclude(recent.map((r) => r.ids ?? []));
+    const board = generateBoard(date, boardNumber(date), exclude, await loadExtras(db.query));
     const answers = board.tiles.map((t) => (t.a ? tileAnswers(t.a) : { index: [], decoys: [] }));
     await db.query(
       `insert into lg.boards (puzzle_date, number, data, public_data) values ($1, $2, $3::text::jsonb, $4::text::jsonb) on conflict do nothing`,
@@ -52,10 +70,8 @@ export async function getBoard(db: Db, date = etDate()): Promise<BoardRecord> {
     );
     rows = await db.query(`select data, public_data from lg.boards where puzzle_date = $1`, [date]);
   }
-  // Some drivers return jsonb as text (Supabase's pooler did); accept both.
-  const json = <T>(v: T | string): T => (typeof v === "string" ? (JSON.parse(v) as T) : v);
   const { answers, ...board } = json(rows[0].data);
-  const record = { board: board as StoredBoard, answers, publicBoard: json(rows[0].public_data) };
+  const record = { board: board as StoredBoard, answers, publicBoard: json(rows[0].public_data), at: Date.now() };
   memo.set(date, record);
   if (memo.size > 4) memo.delete(memo.keys().next().value!);
   return record;
@@ -287,4 +303,109 @@ export function parseDate(v: unknown): string {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new GameError("Invalid date.");
   if (v !== today && v !== addDays(today, -1)) throw new GameError("That map isn't available.", 404, "not_found");
   return v;
+}
+
+// ——— Admin: reviewing rejected answers ———
+
+export interface MissGroup {
+  promptId: string;
+  q: string;
+  cat: string | null;
+  text: string;
+  norm: string;
+  count: number;
+  lastDate: string;
+  entries: string[];
+}
+
+/** Most common rejected answers over recent days, excluding ones already reviewed. */
+export async function missReport(db: Db, days = 14): Promise<MissGroup[]> {
+  const today = etDate();
+  const boards = await db.query<{ puzzle_date: string | Date; data: StoredBoard | string }>(
+    `select puzzle_date, data from lg.boards where puzzle_date >= $1`,
+    [addDays(today, -days)],
+  );
+  const tilesByDate = new Map<string, StoredBoard["tiles"]>();
+  for (const b of boards) tilesByDate.set(new Date(b.puzzle_date).toISOString().slice(0, 10), json(b.data).tiles);
+  const attempts = await db.query<{ puzzle_date: string | Date; misses: unknown }>(
+    `select puzzle_date, misses from lg.attempts where puzzle_date >= $1 and misses is not null`,
+    [addDays(today, -days)],
+  );
+  const reviewed = new Set((await db.query<{ prompt_id: string; norm: string }>(`select prompt_id, norm from lg.miss_reviews`)).map((r) => `${r.prompt_id}|${r.norm}`));
+  const groups = new Map<string, MissGroup & { spellings: Map<string, number> }>();
+  for (const a of attempts) {
+    const date = new Date(a.puzzle_date).toISOString().slice(0, 10);
+    const tiles = tilesByDate.get(date);
+    if (!tiles) continue;
+    for (const m of json(a.misses as { tile: number; text: string }[] | string)) {
+      const t = tiles[m.tile];
+      if (!t?.promptId) continue;
+      const norm = normalize(m.text);
+      if (!norm || reviewed.has(`${t.promptId}|${norm}`)) continue;
+      const key = `${t.promptId}|${norm}`;
+      let g = groups.get(key);
+      if (!g) {
+        g = { promptId: t.promptId, q: t.q, cat: t.cat, text: m.text.trim(), norm, count: 0, lastDate: date, entries: [], spellings: new Map() };
+        groups.set(key, g);
+      }
+      g.count++;
+      if (date > g.lastDate) g.lastDate = date;
+      g.spellings.set(m.text.trim(), (g.spellings.get(m.text.trim()) ?? 0) + 1);
+    }
+  }
+  const prompts = new Map(allPrompts().map((p) => [p.id, p]));
+  const extras = await loadExtras(db.query);
+  return [...groups.values()]
+    .map(({ spellings, ...g }) => {
+      const p = prompts.get(g.promptId);
+      const a = p ? withExtras(p.a, extras[g.promptId]) : "";
+      return {
+        ...g,
+        text: [...spellings.entries()].sort((x, y) => y[1] - x[1])[0][0],
+        entries: a.split(";").map((e) => e.split("|")[0].trim()).filter(Boolean),
+      };
+    })
+    .sort((x, y) => y.count - x.count || (x.lastDate < y.lastDate ? 1 : -1))
+    .slice(0, 300);
+}
+
+/**
+ * Accepts a rejected answer: stored for future boards and applied right away to
+ * today's and yesterday's boards if they use the prompt.
+ */
+export async function acceptAnswer(db: Db, promptId: string, answer: string, aliasOf: string | null) {
+  const clean = answer.trim().replace(/\s+/g, " ").slice(0, 80);
+  if (!clean || !normalize(clean)) throw new GameError("Empty answer.");
+  if (!allPrompts().some((p) => p.id === promptId)) throw new GameError("Unknown prompt.");
+  await db.query(
+    `insert into lg.extra_answers (prompt_id, answer, alias_of) values ($1, $2, $3) on conflict (prompt_id, answer) do update set alias_of = excluded.alias_of`,
+    [promptId, clean, aliasOf?.trim() || null],
+  );
+  await db.query(`insert into lg.miss_reviews (prompt_id, norm, verdict) values ($1, $2, 'accepted') on conflict do nothing`, [promptId, normalize(clean)]);
+  const today = etDate();
+  for (const date of [today, addDays(today, -1)]) {
+    const rows = await db.query<{ data: StoredBoard & { answers: TileAnswers[] } | string; public_data: PublicBoard | string }>(
+      `select data, public_data from lg.boards where puzzle_date = $1`,
+      [date],
+    );
+    if (!rows.length) continue;
+    const data = json(rows[0].data) as StoredBoard & { answers: TileAnswers[] };
+    const pub = json(rows[0].public_data) as PublicBoard;
+    let changed = false;
+    data.tiles.forEach((t, i) => {
+      if (t.promptId !== promptId) return;
+      t.a = withExtras(t.a, [{ answer: clean, aliasOf: aliasOf?.trim() || null }]);
+      data.answers[i] = tileAnswers(t.a);
+      pub.tiles[i].k = encodeAnswers(t.a, data.number, i);
+      changed = true;
+    });
+    if (changed) {
+      await db.query(`update lg.boards set data = $2::text::jsonb, public_data = $3::text::jsonb where puzzle_date = $1`, [date, JSON.stringify(data), JSON.stringify(pub)]);
+    }
+  }
+  clearBoardMemo();
+}
+
+export async function dismissMiss(db: Db, promptId: string, norm: string) {
+  await db.query(`insert into lg.miss_reviews (prompt_id, norm, verdict) values ($1, $2, 'rejected') on conflict do nothing`, [promptId, norm]);
 }

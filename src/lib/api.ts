@@ -2,13 +2,14 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import { getDb, type Db } from "./db";
 import { GameError } from "./game";
-import { PLAYER_COOKIE, playerFromCookie, sign } from "./signing";
+import { ADMIN_COOKIE, isAdminToken, PLAYER_COOKIE, playerFromCookie, sign } from "./signing";
 
 const TWO_YEARS = 60 * 60 * 24 * 730;
 
 export interface Ctx {
   db: Db;
   playerId: string;
+  isAdmin: boolean;
 }
 
 /** Wraps a route handler with player identity, JSON errors and no-store caching. */
@@ -19,7 +20,8 @@ export function handler(fn: (req: NextRequest, ctx: Ctx) => Promise<unknown>) {
     try {
       player = playerFromCookie(req.cookies.get(PLAYER_COOKIE)?.value);
       const db = await getDb();
-      const body = await fn(req, { db, playerId: player.id });
+      const isAdmin = isAdminToken(req.cookies.get(ADMIN_COOKIE)?.value);
+      const body = await fn(req, { db, playerId: player.id, isAdmin });
       res = body instanceof NextResponse ? body : NextResponse.json(body);
     } catch (e) {
       if (e instanceof GameError) {
@@ -51,4 +53,8 @@ export async function readJson<T = Record<string, unknown>>(req: NextRequest): P
   } catch {
     throw new GameError("Invalid JSON.");
   }
+}
+
+export function requireAdmin(ctx: Ctx) {
+  if (!ctx.isAdmin) throw new GameError("Admin login required.", 401, "unauthorized");
 }

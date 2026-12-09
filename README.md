@@ -34,7 +34,7 @@ Prompts live in `src/lib/content/`:
 npm run prompts:check   # validates the library and generates 30 sample boards
 ```
 
-There are ~290 prompts now; with 36 per day and a 6-day no-repeat window, prompts recur about weekly. Growing the library (especially hard landmark prompts and easy Space/TV/Music prompts) is the main content job before launch.
+There are ~500 prompts now. Rotation (`rotationExclude` in `src/lib/board.ts`) avoids every prompt used on recent days, going back as far as the library allows, so nothing repeats within ~12 days at this size; ~1,100 prompts gets about a month. Growing the library (especially hard landmark prompts and easy Space/TV/Music prompts) is the main content job before launch.
 
 ## Local development
 
@@ -53,6 +53,10 @@ npm run typecheck && npm run lint
 4. Deploy. The build applies migrations automatically.
 
 Map #1 is `LAUNCH_DATE` in `src/lib/time.ts` (currently 2026-12-09); change it to your real launch day.
+
+## Reviewing rejected answers
+
+Set `ADMIN_PASSWORD` in Vercel, then visit `/admin`. It lists the most common wrong answers from the last 14 days. **Accept** adds the answer for future maps and patches today's map immediately (optionally as another spelling of an existing answer, so it doesn't count separately on fortresses and caravans). **Dismiss** hides it.
 
 ## Not in v1 (ideas)
 Accounts/friend groups (reuse Double Down's), replays of other players' conquests, an admin page for reviewing misses, archive/practice of past maps.

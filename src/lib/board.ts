@@ -108,10 +108,58 @@ function poolFor(type: TileType, ring: number, p: Prompt): boolean {
   }
 }
 
-export function generateBoard(date: string, number: number, exclude: ReadonlySet<string> = new Set()): StoredBoard {
+/** Extra answers approved in the admin page: promptId → list of { answer, aliasOf }. */
+export type Extras = Record<string, { answer: string; aliasOf: string | null }[]>;
+
+/** Merges approved extra answers into a prompt's answer string. */
+export function withExtras(a: string, extras: Extras[string] | undefined): string {
+  if (!extras?.length) return a;
+  const entries = a.split(";").map((e) => e.trim());
+  for (const { answer, aliasOf } of extras) {
+    const i = aliasOf ? entries.findIndex((e) => e.split("|").some((x) => normalize(x) === normalize(aliasOf))) : -1;
+    if (i >= 0) entries[i] += `|${answer}`;
+    else entries.push(answer);
+  }
+  return entries.join("; ");
+}
+
+// How many unused prompts each kind of tile needs before the pool counts as
+// "full enough" to keep excluding older days (with headroom for the category
+// and adjacency rules).
+const POOL_NEEDS: [TileType, number, number][] = [
+  ["landmark", 0, 8],
+  ["fortress", 0, 6],
+  ["caravan", 2, 4],
+  ["standard", 1, 9],
+  ["standard", 3, 30],
+];
+
+function poolsHaveRoom(exclude: ReadonlySet<string>): boolean {
+  const free = allPrompts().filter((p) => !exclude.has(p.id));
+  if (free.length < 50) return false;
+  return POOL_NEEDS.every(([type, ring, need]) => free.filter((p) => poolFor(type, ring, p)).length >= need);
+}
+
+/**
+ * Prompts to avoid for a new board: everything used on the most recent days,
+ * going back as far as the library allows. Prompts come back in the order they
+ * were last used (oldest first) once the library has been cycled through.
+ * `recent` is newest first: one list of prompt ids per day.
+ */
+export function rotationExclude(recent: string[][]): Set<string> {
+  const exclude = new Set<string>();
+  for (const day of recent) {
+    const next = new Set([...exclude, ...day]);
+    if (!poolsHaveRoom(next)) break;
+    day.forEach((id) => exclude.add(id));
+  }
+  return exclude;
+}
+
+export function generateBoard(date: string, number: number, exclude: ReadonlySet<string> = new Set(), extras: Extras = {}): StoredBoard {
   const rand = rng(hashString(`landgrab:${date}`));
   const types = layoutTypes(rand);
-  const prompts = shuffle(allPrompts(), rand);
+  const prompts = shuffle(allPrompts(), rand).map((p) => (extras[p.id] ? { ...p, a: withExtras(p.a, extras[p.id]) } : p));
   const used = new Set<string>();
   const catCount: Partial<Record<Category, number>> = {};
   const tileCat: (Category | null)[] = Array(HEXES.length).fill(null);
@@ -210,7 +258,7 @@ function computeTileAnswers(a: string): TileAnswers {
   return { index, decoys: [...decoys] };
 }
 
-function encodeAnswers(a: string, number: number, tile: number): string {
+export function encodeAnswers(a: string, number: number, tile: number): string {
   const { index, decoys } = tileAnswers(a);
   return encode({ i: index, d: decoys }, tileSeed(number, tile));
 }

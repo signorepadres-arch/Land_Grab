@@ -1,3 +1,4 @@
+import { BATCH2 } from "./batch2";
 import { CULTURE } from "./culture";
 import { geoPrompts } from "./geo";
 import { KNOWLEDGE } from "./knowledge";
@@ -12,7 +13,7 @@ let cache: Prompt[] | null = null;
 /** The full prompt library (server-side only: answers never ship as a bundle). */
 export function allPrompts(): Prompt[] {
   if (!cache) {
-    const list = [...geoPrompts(), ...CULTURE, ...WORLD, ...KNOWLEDGE];
+    const list = [...geoPrompts(), ...CULTURE, ...WORLD, ...KNOWLEDGE, ...BATCH2];
     const seen = new Set<string>();
     for (const p of list) {
       if (seen.has(p.id)) throw new Error(`Duplicate prompt id: ${p.id}`);

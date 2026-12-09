@@ -38,3 +38,25 @@ export function playerFromCookie(cookieValue: string | undefined): { id: string;
   if (v && isUuid(v)) return { id: v, isNew: false };
   return { id: randomUUID(), isNew: true };
 }
+
+export const ADMIN_COOKIE = "lg_admin";
+
+export function adminToken(): string {
+  const expires = Date.now() + 1000 * 60 * 60 * 12;
+  return sign(`admin:${expires}`);
+}
+
+export function isAdminToken(token: string | undefined): boolean {
+  const v = verify(token);
+  if (!v?.startsWith("admin:")) return false;
+  return Number(v.slice(6)) > Date.now();
+}
+
+/** Constant-time password check against ADMIN_PASSWORD. */
+export function checkAdminPassword(given: unknown): boolean {
+  const expected = process.env.ADMIN_PASSWORD;
+  if (!expected || typeof given !== "string") return false;
+  const a = createHmac("sha256", "lg-admin").update(given).digest();
+  const b = createHmac("sha256", "lg-admin").update(expected).digest();
+  return timingSafeEqual(a, b);
+}

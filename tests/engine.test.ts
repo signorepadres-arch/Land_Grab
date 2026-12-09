@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateBoard, tileAnswers, toPublic } from "@/lib/board";
+import { generateBoard, rotationExclude, tileAnswers, toPublic, withExtras } from "@/lib/board";
 import { allPrompts, parseAnswers } from "@/lib/content";
 import { applyMove, enclosedTiles, initialState, replay, RULES, summarize, type Claim, type GameState, type Move } from "@/lib/engine";
 import { HEXES, HQ, NEIGHBORS, TILE_COUNT, isEdge } from "@/lib/hex";
@@ -99,6 +99,23 @@ describe("board generation", () => {
     const exclude = new Set(board.tiles.map((t) => t.promptId!).filter(Boolean));
     const next = generateBoard("2026-12-10", 2, exclude);
     expect(next.tiles.filter((t) => t.promptId && exclude.has(t.promptId))).toHaveLength(0);
+  });
+  it("rotation excludes as many recent days as the library allows", () => {
+    const days: string[][] = [];
+    let ex = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const d = new Date(Date.UTC(2026, 11, 10 + i)).toISOString().slice(0, 10);
+      ex = rotationExclude([...days].reverse());
+      const b = generateBoard(d, i + 2, ex);
+      const ids = b.tiles.map((t) => t.promptId!).filter(Boolean);
+      expect(ids.filter((id) => ex.has(id))).toHaveLength(0);
+      days.push(ids);
+    }
+    expect(ex.size).toBeGreaterThanOrEqual(36 * 4);
+  });
+  it("merges approved extra answers, as new answers or as spellings", () => {
+    const a = "Garter snake; Python";
+    expect(withExtras(a, [{ answer: "Garden snake", aliasOf: "garter snake" }, { answer: "Asp", aliasOf: null }])).toBe("Garter snake|Garden snake; Python; Asp");
   });
   it("public answers decode back to the same index and contain no plain text", () => {
     const pub = toPublic(board);

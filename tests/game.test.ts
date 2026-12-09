@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { parseAnswers } from "@/lib/content";
 import type { Db } from "@/lib/db";
 import type { Move } from "@/lib/engine";
-import { finishAttempt, getAttempt, getBoard, leaderboard, setNickname, startAttempt } from "@/lib/game";
+import { acceptAnswer, dismissMiss, finishAttempt, getAttempt, getBoard, leaderboard, missReport, setNickname, startAttempt } from "@/lib/game";
+import { matchAnswer } from "@/lib/matcher";
 import { HQ, NEIGHBORS } from "@/lib/hex";
 import { openPglite } from "@/lib/pglite";
 
@@ -87,5 +88,30 @@ describe("server game flow", () => {
     expect(lb.entries[0]).toMatchObject({ name: "Nick O", rank: 1, you: true });
     expect(lb.entries[0].claims).toHaveLength(37);
     expect(lb.entries.find((e) => e.score === 0)).toBeUndefined();
+  });
+});
+
+describe("admin review of rejected answers", () => {
+  it("lists misses, accepts one (live on today's board) and dismisses another", async () => {
+    vi.setSystemTime(T0);
+    const p = randomUUID();
+    await startAttempt(db, p, DATE);
+    const tile = NEIGHBORS[HQ][0];
+    const moves = [
+      { tile, text: "Zzyzx Answer", t: 1000 },
+      { tile, text: "Qwerty Nonsense", t: 2000 },
+    ];
+    vi.setSystemTime(T0 + 92_000);
+    await finishAttempt(db, p, DATE, moves);
+    const report = await missReport(db);
+    const mine = report.filter((m) => m.norm === "zzyzxanswer" || m.norm === "qwertynonsense");
+    expect(mine).toHaveLength(2);
+    const promptId = mine[0].promptId;
+
+    await acceptAnswer(db, promptId, "Zzyzx Answer", null);
+    await dismissMiss(db, promptId, "qwertynonsense");
+    const { answers } = await getBoard(db, DATE);
+    expect(matchAnswer("zzyzx answer", answers[tile].index)).toBeGreaterThanOrEqual(0);
+    expect((await missReport(db)).filter((m) => m.promptId === promptId && ["zzyzxanswer", "qwertynonsense"].includes(m.norm))).toHaveLength(0);
   });
 });
