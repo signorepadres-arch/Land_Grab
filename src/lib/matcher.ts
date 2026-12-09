@@ -49,6 +49,20 @@ export function editDistance(a: string, b: string, max: number): number {
   return Math.min(prev[b.length], max + 1);
 }
 
+// Generic trailing words people naturally leave off ("garter" for "garter snake")
+// or add ("python snake"). Compared with the word removed on both sides.
+const GENERIC_SUFFIXES = [
+  "snake", "shark", "whale", "dolphin", "porpoise", "bear", "cat", "dog", "horse", "pony", "bird", "fish",
+  "cheese", "pasta", "bread", "berry", "apple", "orange", "lemon", "lime", "pepper",
+];
+
+function stripGeneric(s: string): string {
+  for (const w of GENERIC_SUFFIXES) {
+    if (s.endsWith(w) && s.length - w.length >= 4) return s.slice(0, -w.length);
+  }
+  return s;
+}
+
 /** Precomputed normalized spellings for a prompt's answer entries. */
 export type AnswerIndex = string[][];
 
@@ -66,6 +80,10 @@ export function matchAnswer(input: string, index: AnswerIndex, decoys: readonly 
   const n = normalize(input);
   if (!n) return -1;
   for (let i = 0; i < index.length; i++) if (index[i].includes(n)) return i;
+  const bare = stripGeneric(n);
+  for (let i = 0; i < index.length; i++) {
+    if (index[i].some((s) => stripGeneric(s) === bare && (bare !== n || s !== stripGeneric(s)))) return i;
+  }
   const variants = depluralize(n);
   for (let i = 0; i < index.length; i++) {
     for (const s of index[i]) {
@@ -81,7 +99,8 @@ export function matchAnswer(input: string, index: AnswerIndex, decoys: readonly 
   let hit = -1;
   let tie = false;
   for (let i = 0; i < index.length; i++) {
-    for (const s of index[i]) {
+    const forms = [...new Set(index[i].flatMap((x) => [x, stripGeneric(x)]))];
+    for (const s of forms) {
       if (s.length < 5) continue;
       const d = editDistance(n, s, max);
       if (d < best) {

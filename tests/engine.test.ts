@@ -62,6 +62,14 @@ describe("matcher", () => {
     expect(matchAnswer("Gambia", idx, ["gambia"])).toBe(-1);
     expect(matchAnswer("Gambia", idx)).toBe(1); // without the decoy list it would slip through
   });
+  it("accepts answers with or without a generic last word", () => {
+    const snakes = buildIndex([["Garter snake"], ["Python"], ["Rattlesnake"], ["Black mamba"]]);
+    expect(matchAnswer("garter", snakes)).toBe(0);
+    expect(matchAnswer("garther", snakes)).toBe(0);
+    expect(matchAnswer("python snake", snakes)).toBe(1);
+    expect(matchAnswer("rattlesnake", snakes)).toBe(2);
+    expect(matchAnswer("black", snakes)).toBe(-1);
+  });
   it("is strict on short answers", () => {
     const short = buildIndex([["Iran"], ["Peru"]]);
     expect(matchAnswer("Iraq", short)).toBe(-1);
