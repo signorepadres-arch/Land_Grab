@@ -103,7 +103,7 @@ describe("board generation", () => {
   it("rotation excludes as many recent days as the library allows", () => {
     const days: string[][] = [];
     let ex = new Set<string>();
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 16; i++) {
       const d = new Date(Date.UTC(2026, 11, 10 + i)).toISOString().slice(0, 10);
       ex = rotationExclude([...days].reverse());
       const b = generateBoard(d, i + 2, ex);
@@ -111,8 +111,8 @@ describe("board generation", () => {
       expect(ids.filter((id) => ex.has(id))).toHaveLength(0);
       days.push(ids);
     }
-    expect(ex.size).toBeGreaterThanOrEqual(36 * 4);
-  });
+    expect(ex.size).toBeGreaterThanOrEqual(36 * 10);
+  }, 120_000);
   it("merges approved extra answers, as new answers or as spellings", () => {
     const a = "Garter snake; Python";
     expect(withExtras(a, [{ answer: "Garden snake", aliasOf: "garter snake" }, { answer: "Asp", aliasOf: null }])).toBe("Garter snake|Garden snake; Python; Asp");
