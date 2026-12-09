@@ -29,7 +29,7 @@ function conquer(ids: number[], start: GameState = initialState(), t0 = 0) {
   let t = t0;
   for (const id of ids) {
     if (s.claims[id] !== 0) continue;
-    const need = board.tiles[id].type === "fortress" ? 3 : 1;
+    const need = board.tiles[id].need;
     for (let k = 0; k < need; k++) s = applyMove(board.tiles, ans, s, { tile: id, text: right(id, k), t: (t += 100) }).state;
   }
   return s;
@@ -79,7 +79,8 @@ describe("board generation", () => {
     expect(count("hq")).toBe(1);
     expect(count("landmark")).toBe(6);
     expect(count("fortress")).toBe(4);
-    expect(count("supply")).toBe(3);
+    expect(count("supply")).toBe(1);
+    expect(count("caravan")).toBe(2);
     expect(new Set(board.tiles.map((t) => t.promptId).filter(Boolean)).size).toBe(36);
   });
   it("puts most specials on the rim", () => {
@@ -138,11 +139,16 @@ describe("rules", () => {
     expect(step(right(f, 2), 1300)).toMatchObject({ kind: "captured", points: 400 });
   });
 
-  it("adds time for supply depots", () => {
-    const sup = board.tiles.find((t) => t.type === "supply" && HEXES[t.id].ring === 2)!.id;
-    const path = ring1.find((n) => NEIGHBORS[n].includes(sup))!;
-    const s = conquer([path, sup]);
-    expect(s.bonusMs).toBe(RULES.supplyBonusMs);
+  it("pays a caravan's +10s only after two different answers", () => {
+    const car = board.tiles.find((t) => t.type === "caravan")!.id;
+    const path = ring1.find((n) => NEIGHBORS[n].includes(car))!;
+    let s = conquer([path]);
+    let r = applyMove(board.tiles, ans, s, { tile: car, text: right(car, 0), t: 5000 });
+    expect(r.outcome).toMatchObject({ kind: "progress", found: 1, need: 2 });
+    expect(r.state.bonusMs).toBe(0);
+    s = r.state;
+    r = applyMove(board.tiles, ans, s, { tile: car, text: right(car, 1), t: 6000 });
+    expect(r.outcome).toMatchObject({ kind: "captured", points: 150, bonusMs: RULES.caravanBonusMs });
   });
 
   it("encircles enclosed pockets for 150 each, but never rim tiles", () => {

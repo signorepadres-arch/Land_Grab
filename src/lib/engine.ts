@@ -4,16 +4,19 @@
 import { HEXES, HQ, NEIGHBORS, TILE_COUNT, hexDistance, isEdge } from "./hex";
 import { matchAnswer, normalize, type AnswerIndex } from "./matcher";
 
-export type TileType = "hq" | "standard" | "landmark" | "fortress" | "supply";
+export type TileType = "hq" | "standard" | "landmark" | "fortress" | "supply" | "caravan";
 
 export const RULES = {
   baseMs: 90_000,
   wrongPenaltyMs: 3_000,
   supplyBonusMs: 5_000,
+  caravanBonusMs: 10_000,
   fortressNeeds: 3,
+  caravanNeeds: 2,
   points: {
     standard: 100,
     supply: 100,
+    caravan: 150,
     landmark: 250,
     fortress: 400,
     encircled: 150,
@@ -192,14 +195,14 @@ export function applyMove(
   if (found.includes(entry)) return { state: prev, outcome: { kind: "repeat", tile, reason: "used" } };
   found.push(entry);
   s.correct++;
-  const need = spec.type === "fortress" ? RULES.fortressNeeds : 1;
+  const need = spec.type === "fortress" ? RULES.fortressNeeds : spec.type === "caravan" ? RULES.caravanNeeds : 1;
   if (found.length < need) {
     return { state: s, outcome: { kind: "progress", tile, entry, found: found.length, need } };
   }
 
   s.claims[tile] = 2;
   const points = RULES.points[spec.type === "hq" ? "standard" : spec.type];
-  const bonusMs = spec.type === "supply" ? RULES.supplyBonusMs : 0;
+  const bonusMs = spec.type === "supply" ? RULES.supplyBonusMs : spec.type === "caravan" ? RULES.caravanBonusMs : 0;
   s.bonusMs += bonusMs;
   s.score += points;
 

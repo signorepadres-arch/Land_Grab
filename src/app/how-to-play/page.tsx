@@ -22,14 +22,15 @@ export default function Page() {
         <li><strong>Landmark (★):</strong> a harder prompt worth 250. Most sit on the outer edge.</li>
         <li><strong>Fortress (castle):</strong> needs three different valid answers to the same prompt. Worth 400.</li>
         <li><strong>Supply depot (hourglass):</strong> 100 points plus 5 extra seconds on the clock.</li>
+        <li><strong>Supply caravan (hourglass, two dots):</strong> needs two different valid answers. Worth 150 and 10 extra seconds, paid when the second answer lands. A gamble: fast players gain time, slow ones lose it.</li>
       </ul>
       <p>Special territories taken by encirclement count as a normal encirclement (150), not their special reward.</p>
       <h2>Scoring</h2>
       <ul>
-        <li>Territory 100 · Landmark 250 · Fortress 400 · Supply 100 + 5s · Encircled 150</li>
+        <li>Territory 100 · Landmark 250 · Fortress 400 · Supply 100 + 5s · Caravan 150 + 10s · Encircled 150</li>
         <li>Total conquest (all 36 territories): +500, plus 10 per second left on the clock.</li>
       </ul>
-      <p>Total conquest is meant to be rare. The outer ring can&apos;t be encircled and holds most of the landmarks and fortresses, so sweeping the board takes around 25 correct answers in under two minutes. Choose where to fight.</p>
+      <p>Total conquest is meant to be rare. The outer ring can&apos;t be encircled and holds most of the landmarks and fortresses, so sweeping the board takes around 26 correct answers. The two supply caravans can stretch the clock to about two minutes, if you can afford the detour. Choose where to fight.</p>
       <h2>The rules of the day</h2>
       <ul>
         <li>The map changes at midnight US Eastern time.</li>

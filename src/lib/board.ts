@@ -64,7 +64,7 @@ function shuffle<T>(arr: T[], rand: () => number): T[] {
 // the landmarks and fortresses there is what makes a full conquest so hard.
 const LAYOUT: Record<number, Partial<Record<TileType, number>>> = {
   1: {},
-  2: { landmark: 1, fortress: 1, supply: 2 },
+  2: { landmark: 1, fortress: 1, caravan: 2 },
   3: { landmark: 5, fortress: 3, supply: 1 },
 };
 
@@ -80,7 +80,7 @@ function layoutTypes(rand: () => number): TileType[] {
     }
     // No two landmarks or two fortresses side by side.
     const clash = HEXES.some((h) =>
-      (types[h.id] === "landmark" || types[h.id] === "fortress") && NEIGHBORS[h.id].some((n) => types[n] === types[h.id]),
+      (types[h.id] === "landmark" || types[h.id] === "fortress" || types[h.id] === "caravan") && NEIGHBORS[h.id].some((n) => types[n] === types[h.id]),
     );
     if (!clash) return types;
   }
@@ -97,6 +97,8 @@ function poolFor(type: TileType, ring: number, p: Prompt): boolean {
       return p.d === 3;
     case "fortress":
       return p.d <= 2 && n >= 15;
+    case "caravan":
+      return p.d <= 2 && n >= 10;
     case "hq":
       return false;
     default:
@@ -119,7 +121,7 @@ export function generateBoard(date: string, number: number, exclude: ReadonlySet
   const order = HEXES.map((h) => h.id)
     .filter((id) => id !== HQ)
     .sort((a, b) => {
-      const rank = (id: number) => (types[id] === "landmark" ? 0 : types[id] === "fortress" ? 1 : 2);
+      const rank = (id: number) => (types[id] === "landmark" ? 0 : types[id] === "fortress" ? 1 : types[id] === "caravan" ? 2 : 3);
       return rank(a) - rank(b) || HEXES[a].ring - HEXES[b].ring || a - b;
     });
 
@@ -152,7 +154,7 @@ export function generateBoard(date: string, number: number, exclude: ReadonlySet
         type: types[h.id],
         cat: p?.cat ?? null,
         q: p?.q ?? "",
-        need: types[h.id] === "fortress" ? 3 : types[h.id] === "hq" ? 0 : 1,
+        need: types[h.id] === "fortress" ? 3 : types[h.id] === "caravan" ? 2 : types[h.id] === "hq" ? 0 : 1,
         promptId: p?.id ?? null,
         a: p?.a ?? "",
       };

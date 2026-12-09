@@ -73,6 +73,7 @@ const TYPE_INFO: Record<TileType, { label: string; points: string }> = {
   landmark: { label: "Landmark", points: "+250" },
   fortress: { label: "Fortress", points: "+400" },
   supply: { label: "Supply depot", points: "+100 · +5s" },
+  caravan: { label: "Supply caravan", points: "+150 · +10s" },
 };
 
 export function Game() {
@@ -322,11 +323,11 @@ export function Game() {
         const type = tiles[outcome.tile].type;
         addFx({ id, kind: "capture", tile: outcome.tile, type, points: outcome.points, bonusMs: outcome.bonusMs }, 1500);
         if (type === "landmark") sfx().landmark();
-        else if (type === "supply") sfx().supply();
+        else if (type === "supply" || type === "caravan") sfx().supply();
         else if (type === "fortress") sfx().landmark();
         else sfx().capture();
         if (outcome.bonusMs) addChip(`+${outcome.bonusMs / 1000}s`, true);
-        const msg = type === "landmark" ? "Landmark taken" : type === "fortress" ? "The fortress falls" : type === "supply" ? "Supplies secured, +5s" : "Conquered";
+        const msg = type === "landmark" ? "Landmark taken" : type === "fortress" ? "The fortress falls" : type === "supply" ? "Supplies secured, +5s" : type === "caravan" ? "Caravan captured, +10s" : "Conquered";
         setFeedback({ id, text: `${msg}! +${outcome.points}`, tone: "good" });
         const count = outcome.groups.flat().length;
         if (count) {
@@ -354,7 +355,14 @@ export function Game() {
         addFx({ id, kind: "progress", tile: outcome.tile, found: outcome.found, need: outcome.need }, 1400);
         sfx().fortressHit(outcome.found);
         buzz(15);
-        setFeedback({ id, text: `Breach ${outcome.found} of ${outcome.need}. Give a different answer to break through.`, tone: "info" });
+        setFeedback({
+          id,
+          text:
+            tiles[outcome.tile].type === "caravan"
+              ? `Wagon ${outcome.found} of ${outcome.need} loaded. One more different answer for +10s.`
+              : `Breach ${outcome.found} of ${outcome.need}. Give a different answer to break through.`,
+          tone: "info",
+        });
         break;
       case "wrong":
         addFx({ id, kind: "wrong", tile: outcome.tile }, 700);
@@ -534,11 +542,13 @@ export function Game() {
                 {SelIcon && <SelIcon size={14} />}
                 {CATEGORIES[sel.cat as Category]?.label}
                 <span className="text-line">•</span>
-                <span className={sel.type === "landmark" ? "text-gold" : sel.type === "fortress" ? "text-oxblood" : sel.type === "supply" ? "text-land" : ""}>
+                <span className={sel.type === "landmark" ? "text-gold" : sel.type === "fortress" ? "text-oxblood" : sel.type === "supply" || sel.type === "caravan" ? "text-land" : ""}>
                   {TYPE_INFO[sel.type].label} {TYPE_INFO[sel.type].points}
                 </span>
-                {sel.type === "fortress" && (
-                  <span className="ml-auto normal-case tracking-normal font-semibold text-oxblood">{state.found[sel.id]?.length ?? 0}/3 answers</span>
+                {sel.need > 1 && (
+                  <span className={`ml-auto normal-case tracking-normal font-semibold ${sel.type === "caravan" ? "text-land" : "text-oxblood"}`}>
+                    {state.found[sel.id]?.length ?? 0}/{sel.need} answers
+                  </span>
                 )}
               </div>
               <p className="font-display text-[21px] leading-snug font-semibold mt-1.5">{sel.q}</p>
@@ -625,10 +635,11 @@ function Intro({ onStart, practice }: { onStart: () => void; practice: boolean }
           <strong>Wrong answers cost 3 seconds.</strong> Switch territories any time, free.
         </li>
       </ul>
-      <div className="mt-4 grid grid-cols-3 gap-2 text-[12.5px]">
+      <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12.5px]">
         <Legend icon={<Star size={14} className="text-gold" fill="currentColor" />} title="Landmark" note="Harder · 250" />
         <Legend icon={<Castle size={14} className="text-stone" />} title="Fortress" note="3 answers · 400" />
         <Legend icon={<Hourglass size={14} className="text-[#8a6413]" />} title="Supply" note="+5 seconds" />
+        <Legend icon={<Hourglass size={14} className="text-land" />} title="Caravan" note="2 answers · +10s" />
       </div>
       <p className="mt-3 text-[12.5px] text-ink-soft">Study the categories first: the clock only starts when you do. {practice ? "Practice runs aren't ranked." : "One official attempt per day."}</p>
       <button onClick={onStart} className="mt-4 w-full h-13 py-3.5 rounded-full bg-ink text-paper font-semibold text-[16px] hover:bg-ink/90 active:scale-[0.99] transition">

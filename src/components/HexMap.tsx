@@ -75,6 +75,7 @@ const BASE_FILL: Record<TileType, { locked: string; open: string }> = {
   landmark: { locked: "#e5cd8c", open: "#f6e2a6" },
   fortress: { locked: "#d3cab7", open: "#e9e2d2" },
   supply: { locked: "#e8d49d", open: "#f8e9bd" },
+  caravan: { locked: "#e4cf98", open: "#f6e5b4" },
 };
 
 const centers = HEXES.map((h) => hexCenter(h.id, S));
@@ -123,7 +124,7 @@ interface Props {
 }
 
 function TypeMark({ type, color }: { type: TileType; color: string }) {
-  const Icon = type === "landmark" ? Star : type === "fortress" ? Castle : type === "supply" ? Hourglass : null;
+  const Icon = type === "landmark" ? Star : type === "fortress" ? Castle : type === "supply" || type === "caravan" ? Hourglass : null;
   if (!Icon) return null;
   return <Icon x={-6} y={-28} width={12} height={12} color={color} strokeWidth={2.4} fill={type === "landmark" ? color : "none"} />;
 }
@@ -183,7 +184,7 @@ export const HexMap = memo(function HexMap({ tiles, claims, found, available, se
         const dim = !owned && !isAvail && claim === 0 ? 0.55 : 1;
         const base = BASE_FILL[t.type][isAvail ? "open" : "locked"];
         const f = found[t.id]?.length ?? 0;
-        const typeLabel = t.type === "landmark" ? "Landmark · 250" : t.type === "fortress" ? "Fortress · 400 · needs 3 answers" : t.type === "supply" ? "Supply depot · 100 + 5s" : t.type === "hq" ? "Headquarters" : "Territory · 100";
+        const typeLabel = t.type === "landmark" ? "Landmark · 250" : t.type === "fortress" ? "Fortress · 400 · needs 3 answers" : t.type === "supply" ? "Supply depot · 100 + 5s" : t.type === "caravan" ? "Supply caravan · 150 + 10s · needs 2 answers" : t.type === "hq" ? "Headquarters" : "Territory · 100";
         return (
           <g key={t.id} transform={`translate(${x.toFixed(2)} ${y.toFixed(2)})`}>
             <g
@@ -197,6 +198,7 @@ export const HexMap = memo(function HexMap({ tiles, claims, found, available, se
               <title>{`${t.cat ? CATEGORIES[t.cat as Category].label : "Headquarters"}${t.type !== "hq" ? ` — ${typeLabel}` : ""}`}</title>
               <polygon points={HEX} fill={base} stroke={isAvail ? C.ink : C.inkSoft} strokeOpacity={isAvail ? 0.85 : 0.35} strokeWidth={isAvail ? 1.6 : 1} />
               {!isAvail && claim === 0 && <polygon points={HEX} fill="url(#lg-locked)" />}
+              {t.type === "caravan" && claim === 0 && <polygon points={HEX_INNER} fill="none" stroke="#8a6413" strokeWidth={1.6} strokeDasharray="2 3" opacity={0.85} />}
               {t.type === "fortress" && claim === 0 && <polygon points={HEX_INNER} fill="none" stroke={C.stone} strokeWidth={2} strokeDasharray="5 3" opacity={0.8} />}
               {t.type === "landmark" && claim === 0 && <polygon points={HEX_INNER} fill="none" stroke={C.gold} strokeWidth={1.6} opacity={0.9} />}
               {owned && (
@@ -232,15 +234,15 @@ export const HexMap = memo(function HexMap({ tiles, claims, found, available, se
                     <text className="lg-label" y={18} textAnchor="middle" fontSize={8.5} fill={fg}>
                       {label}
                     </text>
-                    {t.type === "fortress" && (
+                    {t.need > 1 && (
                       <g>
-                        {[0, 1, 2].map((i) => (
+                        {Array.from({ length: t.need }, (_, i) => i).map((i) => (
                           <circle
                             key={i}
-                            cx={(i - 1) * 8}
+                            cx={(i - (t.need - 1) / 2) * 8}
                             cy={28}
                             r={2.6}
-                            fill={owned || i < f ? (owned ? C.goldLight : C.oxblood) : "none"}
+                            fill={owned || i < f ? (owned ? C.goldLight : t.type === "caravan" ? C.land : C.oxblood) : "none"}
                             stroke={owned ? C.goldLight : "#5b5446"}
                             strokeWidth={1.2}
                           />
@@ -264,8 +266,8 @@ export const HexMap = memo(function HexMap({ tiles, claims, found, available, se
         {effects.map((fx) => {
           if (fx.kind === "capture") {
             const { x, y } = centers[fx.tile];
-            const big = fx.type === "landmark" || fx.type === "fortress";
-            const color = fx.type === "landmark" ? C.gold : fx.type === "fortress" ? C.goldLight : fx.type === "supply" ? C.wheat : C.landLight;
+            const big = fx.type === "landmark" || fx.type === "fortress" || fx.type === "caravan";
+            const color = fx.type === "landmark" ? C.gold : fx.type === "fortress" ? C.goldLight : fx.type === "supply" || fx.type === "caravan" ? C.wheat : C.landLight;
             const n = big ? 16 : 10;
             return (
               <g key={fx.id} transform={`translate(${x} ${y})`}>

@@ -9,7 +9,7 @@ Built with Next.js (App Router), TypeScript, Tailwind CSS and Postgres (Supabase
 - 37-hex board, HQ in the centre, 90 seconds. Attack any territory bordering your land.
 - Wrong answer: −3s (repeating the same wrong answer is free). Switching territories is free.
 - **Encirclement:** unclaimed tiles that can no longer reach the map's edge through unclaimed land are captured automatically (+150 each). Rim tiles can never be encircled.
-- Specials: **Landmark** (d3 prompt, 250), **Fortress** (3 different answers, 400), **Supply depot** (100 + 5s).
+- Specials: **Landmark** (d3 prompt, 250), **Fortress** (3 different answers, 400), **Supply depot** (100 + 5s), **Supply caravan** (2 different answers, 150 + 10s, middle ring only).
 - Total conquest: +500 plus 10 per second left.
 
 ### Why full conquest is hard
